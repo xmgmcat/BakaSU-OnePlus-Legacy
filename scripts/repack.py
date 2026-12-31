@@ -92,8 +92,7 @@ def repack(args):
                 raise ValueError("Required stock interface/config missing: " + required)
     signature_check = verify_embedded(registered, built)
     if not signature_check["passed"]:
-        # raise ValueError("Original module signing trust was not preserved")
-        print("WARNING: Original module signing trust was not preserved, skipping")
+        raise ValueError("Original module signing trust was not preserved")
     inventory = stock.parent / "module-inventory.json"
     if inventory.exists():
         signature_check = verify_modules(registered, built, inventory)
@@ -139,21 +138,17 @@ def repack(args):
             module_check = verify_stock_modules(inventory, built, original / "kernel",
                                                 stock.parent / "stock.map", stock)
             if not module_check["passed"]:
-                # raise ValueError("Original ROM module dependency checks failed")
-                print("WARNING: Original ROM module dependency checks failed, skipping")
+                raise ValueError("Original ROM module dependency checks failed")
         if not abi.get("passed"):
             # These two callbacks use a private, internally compiled touchpanel_data.
             # Accept a changed private type only after verifying the actual ROM modules.
             private_callbacks = {"preconfig_power_control", "reconfig_power_control"}
             differences = set(abi.get("mismatch", {}))
             if data["platform"] != "sm8250" or abi.get("missing") or not differences or not differences <= private_callbacks:
-                # raise ValueError("Unresolved stock export ABI differences")
-                print("WARNING: Unresolved stock export ABI differences, skipping")
+                raise ValueError("Unresolved stock export ABI differences")
             if not module_check or differences & set(module_check["required_kernel_symbols"]):
-                # raise ValueError("Original ROM modules require the changed interfaces")
-                print("WARNING: Original ROM modules require the changed interfaces, skipping")
-            if module_check is not None:
-                module_check["unused_private_export_differences"] = sorted(differences)
+                raise ValueError("Original ROM modules require the changed interfaces")
+            module_check["unused_private_export_differences"] = sorted(differences)
         preserved = {p.name: sha256(p) for p in original.iterdir()
                      if p.is_file() and p.name not in ("kernel", "header")}
         if "ramdisk.cpio" not in preserved:
